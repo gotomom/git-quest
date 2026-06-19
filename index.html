@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIT QUEST — コマンドの冒険</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #14201C;
+  --bg-deep: #0E1714;
+  --parchment: #E9DFC4;
+  --parchment-dim: #B9AE8E;
+  --path: #5A6B5C;
+  --ink: #EDE7D6;
+  --muted: #8C9690;
+
+  --s1: #6FAE8C;  /* stage 1 - moss */
+  --s2: #5B9BD5;  /* stage 2 - lake blue */
+  --s3: #E0B355;  /* stage 3 - amber */
+  --s4: #D9684E;  /* stage 4 - ember (conflict) */
+  --s5: #9D7BC9;  /* stage 5 - violet (time travel) */
+  --s6: #E6C95C;  /* stage 6 - gold (final) */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', sans-serif;
+  line-height: 1.75;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* subtle parchment-grain texture across whole page */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(233,223,196,0.025) 0%, transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(233,223,196,0.02) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mono { font-family: 'JetBrains Mono', monospace; }
+.pixel { font-family: 'Press Start 2P', cursive; }
+
+/* ===== HERO ===== */
+.hero {
+  position: relative;
+  text-align: center;
+  padding: 90px 24px 70px;
+  background: radial-gradient(ellipse at top, #1C2A24 0%, var(--bg-deep) 75%);
+  border-bottom: 1px solid rgba(233,223,196,0.08);
+}
+
+.hero-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  color: var(--parchment-dim);
+  margin-bottom: 28px;
+}
+
+.hero h1 {
+  font-family: 'Press Start 2P', cursive;
+  font-size: clamp(1.4rem, 4vw, 2.4rem);
+  color: var(--parchment);
+  line-height: 1.9;
+  text-shadow: 0 0 24px rgba(110,174,140,0.35);
+  margin-bottom: 24px;
+}
+
+.hero h1 .accent { color: var(--s2); }
+
+.hero p.sub {
+  max-width: 540px;
+  margin: 0 auto 40px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* overall progress bar — the quest meter */
+.quest-meter {
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.quest-meter .label-row {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--parchment-dim);
+  margin-bottom: 8px;
+}
+
+.quest-meter .bar-track {
+  height: 14px;
+  background: #0A100D;
+  border: 1px solid rgba(233,223,196,0.2);
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
+.quest-meter .bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--s1), var(--s3), var(--s6));
+  transition: width 0.5s ease;
+  border-radius: 8px 0 0 8px;
+}
+
+#progressCount { color: var(--s6); font-weight: 700; }
+
+/* ===== MAP / PATH ===== */
+.quest-map {
+  position: relative;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 70px 24px 100px;
+  z-index: 1;
+}
+
+/* the winding path line — signature element */
+.quest-map::before {
+  content: "";
+  position: absolute;
+  top: 60px;
+  bottom: 100px;
+  left: 50%;
+  width: 3px;
+  background: repeating-linear-gradient(
+    180deg, var(--path) 0 10px, transparent 10px 20px
+  );
+  transform: translateX(-50%);
+  z-index: 0;
+}
+
+.stage {
+  position: relative;
+  margin-bottom: 56px;
+  z-index: 1;
+}
+
+.stage-node {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.stage-num {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Press Start 2P', cursive;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  background: var(--bg-deep);
+  border: 3px solid var(--stage-color, var(--s1));
+  color: var(--stage-color, var(--s1));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--stage-color, var(--s1)) 35%, transparent);
+  transition: all 0.4s ease;
+}
+
+.stage.done .stage-num {
+  background: var(--stage-color, var(--s1));
+  color: var(--bg-deep);
+}
+
+.stage-title-block { flex: 1; }
+
+.stage-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  color: var(--stage-color, var(--s1));
+  margin-bottom: 4px;
+}
+
+.stage-title-block h2 {
+  font-size: 1.25rem;
+  color: var(--parchment);
+  font-weight: 700;
+}
+
+.stage-card {
+  background: rgba(20,32,28,0.7);
+  backdrop-filter: blur(2px);
+  border: 1px solid color-mix(in srgb, var(--stage-color, var(--s1)) 30%, transparent);
+  border-left: 4px solid var(--stage-color, var(--s1));
+  border-radius: 10px;
+  padding: 26px 28px;
+  margin-left: 68px;
+}
+
+.stage-card p.mission {
+  font-size: 0.92rem;
+  color: var(--ink);
+  margin-bottom: 18px;
+}
+
+.stage-card .skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.skill-chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--stage-color, var(--s1)) 18%, transparent);
+  color: var(--stage-color, var(--s1));
+  border: 1px solid color-mix(in srgb, var(--stage-color, var(--s1)) 40%, transparent);
+}
+
+.terminal {
+  background: #0A100D;
+  border: 1px solid rgba(233,223,196,0.12);
+  border-radius: 8px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  overflow-x: auto;
+}
+
+.terminal .ln {
+  display: flex;
+  gap: 10px;
+  padding: 2px 0;
+  white-space: pre;
+}
+
+.terminal .prompt { color: var(--stage-color, var(--s1)); flex-shrink: 0; }
+.terminal .cmd { color: var(--ink); }
+.terminal .comment { color: var(--muted); }
+
+.checklist {
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 6px 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checklist li input[type="checkbox"] {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--stage-color, var(--s1));
+  border-radius: 4px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  cursor: pointer;
+  position: relative;
+  background: transparent;
+}
+
+.checklist li input[type="checkbox"]:checked {
+  background: var(--stage-color, var(--s1));
+}
+
+.checklist li input[type="checkbox"]:checked::after {
+  content: "✓";
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  font-size: 0.85rem;
+  color: var(--bg-deep);
+  font-weight: 700;
+}
+
+.checklist li.checked-text {
+  color: var(--ink);
+  text-decoration: line-through;
+  text-decoration-color: var(--stage-color, var(--s1));
+  opacity: 0.65;
+}
+
+.stage-hint {
+  margin-top: 16px;
+  font-size: 0.8rem;
+  color: var(--parchment-dim);
+  background: rgba(233,223,196,0.05);
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+.stage-hint .hint-label {
+  color: var(--stage-color, var(--s1));
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  margin-right: 6px;
+}
+
+/* boss stage special styling */
+.stage.boss .stage-num {
+  width: 60px; height: 60px;
+  font-size: 1.4rem;
+}
+
+.stage.boss .stage-card {
+  border-width: 1px 1px 1px 5px;
+  box-shadow: 0 0 30px color-mix(in srgb, var(--s6) 15%, transparent);
+}
+
+/* final treasure marker at path end */
+.quest-end {
+  position: relative;
+  text-align: center;
+  z-index: 1;
+  margin-top: -20px;
+}
+
+.quest-end .chest {
+  font-size: 2.6rem;
+  margin-bottom: 10px;
+}
+
+.quest-end p {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  color: var(--parchment-dim);
+}
+
+/* ===== FOOTER ===== */
+footer {
+  text-align: center;
+  padding: 50px 24px 70px;
+  border-top: 1px solid rgba(233,223,196,0.08);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+footer a { color: var(--s2); text-decoration: none; }
+
+@media (max-width: 600px) {
+  .stage-card { margin-left: 0; margin-top: 14px; }
+  .quest-map::before { left: 26px; }
+  .stage-node { align-items: flex-start; }
+  .stage-num { width: 44px; height: 44px; font-size: 0.9rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-eyebrow">A SELF-GUIDED ADVENTURE FOR GIT BEGINNERS</div>
+  <h1>GIT QUEST<br><span class="accent">— コマンドの冒険 —</span></h1>
+  <p class="sub">
+    6つのステージを冒険しながら、Git の基本操作を体で覚えよう。
+    各ステージにはミッション・使うコマンド・チェックリストがあります。実際にターミナルで打ち込みながら進めてください。
+  </p>
+  <div class="quest-meter">
+    <div class="label-row">
+      <span>QUEST PROGRESS</span>
+      <span><span id="progressCount">0</span> / 6 CLEAR</span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill" id="barFill"></div>
+    </div>
+  </div>
+</div>
+
+<div class="quest-map">
+
+  <!-- STAGE 1 -->
+  <div class="stage" data-stage="1" style="--stage-color: var(--s1);">
+    <div class="stage-node">
+      <div class="stage-num">01</div>
+      <div class="stage-title-block">
+        <div class="stage-tag">STAGE 1 · はじまりの村</div>
+        <h2>リポジトリを手に入れろ</h2>
+      </div>
+    </div>
+    <div class="stage-card">
+      <p class="mission">
+        🎯 ミッション：GitHub上にリポジトリを作り、自分のパソコンに持ってくる（clone）。
+        ファイルを1つ追加して、最初の記録（commit）を残し、GitHubに送り返す（push）。
+      </p>
+      <div class="skills">
+        <span class="skill-chip">git clone</span>
+        <span class="skill-chip">git add</span>
+        <span class="skill-chip">git commit</span>
+        <span class="skill-chip">git push</span>
+      </div>
+      <div class="terminal">
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git clone https://github.com/your-name/git-quest.git</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">cd git-quest</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">echo "はじめての一歩" > diary.txt</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git add diary.txt</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git commit -m "最初の記録を残す"</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git push</span></div>
+      </div>
+      <ul class="checklist">
+        <li><input type="checkbox"><span>リポジトリを clone できた</span></li>
+        <li><input type="checkbox"><span>ファイルを1つ作成・commit できた</span></li>
+        <li><input type="checkbox"><span>push してGitHub上に反映された</span></li>
+      </ul>
+      <div class="stage-hint"><span class="hint-label">HINT</span>GitHubのリポジトリ画面が更新されていたらクリア！ 反映されていなければ git push の結果メッセージを確認しよう。</div>
+    </div>
+  </div>
+
+  <!-- STAGE 2 -->
+  <div class="stage" data-stage="2" style="--stage-color: var(--s2);">
+    <div class="stage-node">
+      <div class="stage-num">02</div>
+      <div class="stage-title-block">
+        <div class="stage-tag">STAGE 2 · 分かれ道の森</div>
+        <h2>枝（ブランチ）を切り開け</h2>
+      </div>
+    </div>
+    <div class="stage-card">
+      <p class="mission">
+        🎯 ミッション：新しいブランチを作って移動し、そこで作業する。
+        メインの記録を汚さずに、自分だけの実験ができることを体感しよう。
+      </p>
+      <div class="skills">
+        <span class="skill-chip">git branch</span>
+        <span class="skill-chip">git switch / checkout</span>
+        <span class="skill-chip">git log --graph</span>
+      </div>
+      <div class="terminal">
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git branch my-feature</span><span class="comment">  # 新しい枝を作る</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch my-feature</span><span class="comment">  # 枝に乗り移る</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">echo "ここは実験スペース" >> diary.txt</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git add diary.txt && git commit -m "実験を記録"</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git log --oneline --graph --all</span></div>
+      </div>
+      <ul class="checklist">
+        <li><input type="checkbox"><span>my-feature ブランチを作成できた</span></li>
+        <li><input type="checkbox"><span>ブランチを切り替えて作業・commit できた</span></li>
+        <li><input type="checkbox"><span>main ブランチには影響していないことを確認した</span></li>
+      </ul>
+      <div class="stage-hint"><span class="hint-label">HINT</span>git switch main に戻って diary.txt を見ると、さっきの変更が無いはず。それがブランチの力！</div>
+    </div>
+  </div>
+
+  <!-- STAGE 3 -->
+  <div class="stage" data-stage="3" style="--stage-color: var(--s3);">
+    <div class="stage-node">
+      <div class="stage-num">03</div>
+      <div class="stage-title-block">
+        <div class="stage-tag">STAGE 3 · 合流の橋</div>
+        <h2>枝を本道に合体させろ</h2>
+      </div>
+    </div>
+    <div class="stage-card">
+      <p class="mission">
+        🎯 ミッション：ステージ2で作った枝を main ブランチに合流（merge）させる。
+        コンフリクトが起きない、平和なマージを体験しよう。
+      </p>
+      <div class="skills">
+        <span class="skill-chip">git merge</span>
+        <span class="skill-chip">git branch -d</span>
+      </div>
+      <div class="terminal">
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch main</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git merge my-feature</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git push</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git branch -d my-feature</span><span class="comment">  # 役目を終えた枝を片付ける</span></div>
+      </div>
+      <ul class="checklist">
+        <li><input type="checkbox"><span>main に切り替えてから merge した</span></li>
+        <li><input type="checkbox"><span>diary.txt に両方の内容が入っていることを確認した</span></li>
+        <li><input type="checkbox"><span>使い終わったブランチを削除した</span></li>
+      </ul>
+      <div class="stage-hint"><span class="hint-label">HINT</span>merge は「今いるブランチに、指定したブランチを取り込む」操作。必ず main 側にいることを確認してから実行しよう。</div>
+    </div>
+  </div>
+
+  <!-- STAGE 4 -->
+  <div class="stage" data-stage="4" style="--stage-color: var(--s4);">
+    <div class="stage-node">
+      <div class="stage-num">04</div>
+      <div class="stage-title-block">
+        <div class="stage-tag">STAGE 4 · 衝突の渓谷</div>
+        <h2>コンフリクトの魔物を倒せ</h2>
+      </div>
+    </div>
+    <div class="stage-card">
+      <p class="mission">
+        🎯 ミッション：わざと2つのブランチで同じ行を書き換えて、コンフリクト（衝突）を起こす。
+        そして自分の手でファイルを編集して解決する、Git最大の壁を突破しよう。
+      </p>
+      <div class="skills">
+        <span class="skill-chip">conflict markers</span>
+        <span class="skill-chip">git add（解決の合図）</span>
+        <span class="skill-chip">git commit（解決を確定）</span>
+      </div>
+      <div class="terminal">
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch -c branch-a</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">echo "Aからの変更" > battle.txt && git add . && git commit -m "A"</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch main</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch -c branch-b</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">echo "Bからの変更" > battle.txt && git add . && git commit -m "B"</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch main && git merge branch-a</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git merge branch-b</span><span class="comment">  # ← ここでコンフリクト発生！</span></div>
+      </div>
+      <ul class="checklist">
+        <li><input type="checkbox"><span>実際にコンフリクトを発生させた</span></li>
+        <li><input type="checkbox"><span>&lt;&lt;&lt;&lt;&lt;&lt;&lt; ===== &gt;&gt;&gt;&gt;&gt;&gt;&gt; の記号を確認した</span></li>
+        <li><input type="checkbox"><span>ファイルを手で編集して解決し、commit した</span></li>
+      </ul>
+      <div class="stage-hint"><span class="hint-label">HINT</span>コンフリクトは失敗ではなく「どっちを採用するかGitが聞いてきている」だけ。ファイルを開いて不要な行を消すだけで倒せる魔物です。</div>
+    </div>
+  </div>
+
+  <!-- STAGE 5 -->
+  <div class="stage" data-stage="5" style="--stage-color: var(--s5);">
+    <div class="stage-node">
+      <div class="stage-num">05</div>
+      <div class="stage-title-block">
+        <div class="stage-tag">STAGE 5 · 時の祠</div>
+        <h2>過去に戻る術を覚えろ</h2>
+      </div>
+    </div>
+    <div class="stage-card">
+      <p class="mission">
+        🎯 ミッション：わざと「失敗コミット」を作り、それを打ち消す（revert）。
+        さらに reset で時間を巻き戻す方法も体験し、両者の違いを理解しよう。
+      </p>
+      <div class="skills">
+        <span class="skill-chip">git revert</span>
+        <span class="skill-chip">git reset</span>
+        <span class="skill-chip">git log</span>
+      </div>
+      <div class="terminal">
+        <div class="ln"><span class="prompt">$</span><span class="cmd">echo "やっぱりミス" >> diary.txt && git add . && git commit -m "失敗コミット"</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git log --oneline</span><span class="comment">  # コミットIDを確認</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git revert &lt;コミットID&gt;</span><span class="comment">  # 打ち消す記録を新しく追加</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git reset --soft HEAD~1</span><span class="comment">  # 1つ前の状態に巻き戻す（別演習）</span></div>
+      </div>
+      <ul class="checklist">
+        <li><input type="checkbox"><span>revert で失敗コミットを打ち消した</span></li>
+        <li><input type="checkbox"><span>reset で履歴を巻き戻す挙動を確認した</span></li>
+        <li><input type="checkbox"><span>revert と reset の違いを自分の言葉で説明できる</span></li>
+      </ul>
+      <div class="stage-hint"><span class="hint-label">HINT</span>revert は「打ち消す記録を残す」、reset は「記録ごと消す」。共同作業中はrevertの方が安全と言われています。</div>
+    </div>
+  </div>
+
+  <!-- STAGE 6 / BOSS -->
+  <div class="stage boss" data-stage="6" style="--stage-color: var(--s6);">
+    <div class="stage-node">
+      <div class="stage-num">★</div>
+      <div class="stage-title-block">
+        <div class="stage-tag">FINAL STAGE · 王城</div>
+        <h2>Pull Request で世界を救え</h2>
+      </div>
+    </div>
+    <div class="stage-card">
+      <p class="mission">
+        🎯 最終ミッション：GitHub上でブランチをpushし、Pull Requestを作成。
+        自分でレビューして承認し、マージするところまでを一通り体験しよう。
+      </p>
+      <div class="skills">
+        <span class="skill-chip">git push -u origin</span>
+        <span class="skill-chip">Pull Request 作成</span>
+        <span class="skill-chip">Merge ボタン</span>
+      </div>
+      <div class="terminal">
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git switch -c final-quest</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">echo "クエストクリア！" >> diary.txt && git add . && git commit -m "完結編"</span></div>
+        <div class="ln"><span class="prompt">$</span><span class="cmd">git push -u origin final-quest</span></div>
+        <div class="ln"><span class="comment"># → GitHub上で「Compare & pull request」ボタンを押す</span></div>
+        <div class="ln"><span class="comment"># → 内容を確認して「Merge pull request」をクリック</span></div>
+      </div>
+      <ul class="checklist">
+        <li><input type="checkbox"><span>ブランチをGitHub上にpushできた</span></li>
+        <li><input type="checkbox"><span>Pull Requestを作成できた</span></li>
+        <li><input type="checkbox"><span>Pull Requestをマージし、mainに反映した</span></li>
+      </ul>
+      <div class="stage-hint"><span class="hint-label">HINT</span>実務では、ここに他の人のレビューが入ります。一人で練習する時は自分でApprove→Mergeしてみましょう。</div>
+    </div>
+  </div>
+
+  <div class="quest-end">
+    <div class="chest" id="chestEmoji">📦</div>
+    <p>ALL STAGES CLEAR で宝箱が開く</p>
+  </div>
+
+</div>
+
+<footer>
+  GIT QUEST — practice page for beginners ／ チェックは保存されません。冒険のたびに気軽にリセットしてください。
+</footer>
+
+<script>
+(function () {
+  const checkboxes = document.querySelectorAll('.checklist input[type="checkbox"]');
+  const stages = document.querySelectorAll('.stage');
+  const barFill = document.getElementById('barFill');
+  const progressCount = document.getElementById('progressCount');
+  const chest = document.getElementById('chestEmoji');
+
+  function updateAll() {
+    let clearedStages = 0;
+
+    stages.forEach(stage => {
+      const boxes = stage.querySelectorAll('input[type="checkbox"]');
+      const allChecked = Array.from(boxes).every(b => b.checked);
+      if (allChecked) {
+        stage.classList.add('done');
+        clearedStages++;
+      } else {
+        stage.classList.remove('done');
+      }
+    });
+
+    const total = stages.length;
+    const pct = Math.round((clearedStages / total) * 100);
+    barFill.style.width = pct + '%';
+    progressCount.textContent = clearedStages;
+
+    chest.textContent = clearedStages === total ? '🎉' : '📦';
+  }
+
+  checkboxes.forEach(box => {
+    const li = box.closest('li');
+    box.addEventListener('change', () => {
+      li.classList.toggle('checked-text', box.checked);
+      updateAll();
+    });
+    li.addEventListener('click', (e) => {
+      if (e.target.tagName.toLowerCase() !== 'input') {
+        box.checked = !box.checked;
+        box.dispatchEvent(new Event('change'));
+      }
+    });
+  });
+
+  updateAll();
+})();
+</script>
+
+</body>
+</html>
